@@ -210,17 +210,21 @@ static unsigned SV_CheckModel(char *mdl)
 }
 
 #ifdef SV_HAS_CSQC
-// CSQC is only meaningful for a PR2 mod (native/QVM). A PR1 classic progs.dat
-// cannot drive CSQC, so with it loaded we must not load/announce csprogs and
-// must not advertise FTE_PEXT_CSQC to clients.
+// Set when a PR1 progs gets csprogs offered. PR1 has no CSQC entities or
+// events, but a csprogs HUD such as Arcane Dimensions' runs on the stats the
+// progs register with clientstat.
+static qbool sv_pr1_csqc;
+
+// CSQC is offered for every PR2 mod (native/QVM), and for a PR1 progs when the
+// game directory has its own csprogs.
 qbool SV_CSQCActive(void)
 {
-	return sv_vm != NULL;
+	return sv_vm != NULL || sv_pr1_csqc;
 }
 
 void SV_UpdateCSQCExtension(void)
 {
-	if (sv_vm)
+	if (SV_CSQCActive())
 		svs.fteprotocolextensions |= FTE_PEXT_CSQC;
 	else
 		svs.fteprotocolextensions &= ~FTE_PEXT_CSQC;
@@ -229,12 +233,17 @@ void SV_UpdateCSQCExtension(void)
 static void SV_LoadCSQC(void)
 {
 	extern cvar_t sv_csqc_progname;
-	byte *file;
+	byte *file = NULL;
 	int size;
 
-	// "no csprogs" state (checksum 0 + empty star keys) covers both the PR1
-	// (no CSQC at all) and the missing-csprogs-file cases; set it in one place.
-	if (!SV_CSQCActive() || !(file = FS_LoadGameTempFile(sv_csqc_progname.string, &size)))
+	// A csprogs from the base directories stays reserved for PR2 mods, so
+	// plain QW progs keep running without CSQC.
+	sv_pr1_csqc = false;
+	if (sv_vm || FS_FileInGameDir(sv_csqc_progname.string))
+		file = FS_LoadGameTempFile(sv_csqc_progname.string, &size);
+
+	// "no csprogs" state (checksum 0 + empty star keys); set it in one place.
+	if (!file)
 	{
 		sv.csqcchecksum = 0;
 		Info_SetValueForStarKey(svs.info, "*csprogs", "", MAX_SERVERINFO_STRING);
@@ -242,6 +251,7 @@ static void SV_LoadCSQC(void)
 		Info_SetValueForStarKey(svs.info, "*csprogsname", "", MAX_SERVERINFO_STRING);
 		return;
 	}
+	sv_pr1_csqc = (sv_vm == NULL);
 
 	{
 		char text[64];
@@ -524,10 +534,10 @@ void SV_SpawnServer(char *mapname, qbool devmap, char* entityfile, qbool loading
 	PR_InitProg();
 
 #ifdef SV_HAS_CSQC
-	// after progs are loaded we know whether the mod is PR2 (CSQC-capable) or
-	// PR1 (.dat, no CSQC); recompute the advertised extension and csprogs keys.
-	SV_UpdateCSQCExtension();
+	// after progs are loaded we know whether the mod is PR2 or PR1, and for
+	// PR1 the csprogs decide; recompute the csprogs keys and the extension.
 	SV_LoadCSQC();
+	SV_UpdateCSQCExtension();
 #endif
 
 	fofs_items2 = ED_FindFieldOffset ("items2"); // ZQ_ITEMS2 extension
