@@ -222,12 +222,17 @@ qbool SV_CSQCActive(void)
 	return sv_vm != NULL || sv_pr1_csqc;
 }
 
+// Single-player game code can send FTE's particle messages, which need the
+// extension even without csprogs; a client that takes it without *csprogs
+// loads no module.
 void SV_UpdateCSQCExtension(void)
 {
-	if (SV_CSQCActive())
+	if (SV_CSQCActive() || sv.singleplayer_progs) {
 		svs.fteprotocolextensions |= FTE_PEXT_CSQC;
-	else
+	}
+	else {
 		svs.fteprotocolextensions &= ~FTE_PEXT_CSQC;
+	}
 }
 
 static void SV_LoadCSQC(void)

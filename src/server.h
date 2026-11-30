@@ -28,6 +28,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #endif
 
 // The server can send CSQC stats in slots 32 through 255.
+// FTE's MAX_SSPARTICLESPRE: svc_fte_precache and the client keep 1024
+#define MAX_PARTICLE_PRECACHE 1024
+
 #ifdef SV_HAS_CSQC
 #define MAX_SV_STATS 256
 #else
@@ -109,6 +112,11 @@ typedef struct
 
 	int         max_edicts;         // might not MAX_EDICTS if mod allocates memory
 	qbool singleplayer_progs; // a NetQuake progs.dat or spprogs.dat is running
+
+	// particle effect names for svc_fte_precache, at indices
+	// 1..particle_precache_count; index 0 means no effect
+	char particle_precache[MAX_PARTICLE_PRECACHE][MAX_QPATH];
+	int particle_precache_count;
 
 	byte		*pvs, *phs;			// fully expanded and decompressed
 
@@ -1029,6 +1037,8 @@ void SV_MulticastEx(vec3_t origin, int to, const char *cl_reliable_key);
 #ifdef SV_HAS_CSQC
 // dispatch a mod's CSQC multicast (svc_fte_cgamepacket) to CSQC clients only
 void SV_CSQCMulticast(vec3_t origin, int to);
+// send to clients that negotiated FTE_PEXT_CSQC (particle messages); rd may be NULL
+void SV_PextCSQCMulticast(vec3_t origin, int to, const sizebuf_t *legacy, const sizebuf_t *rd);
 #endif
 // Send a PHS rail effect using each recipient's wire format.
 void SV_RailTrail(vec3_t start, vec3_t end, int player, int color);
