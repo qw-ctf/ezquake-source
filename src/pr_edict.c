@@ -928,7 +928,8 @@ const char *ED_ParseEdict (const char *data, edict_t *ent)
 		if (keyname[0] == '_')
 			continue;
 
-		if (!strcmp (keyname, "alpha"))
+		// Progs that declare .alpha get the key like any other field.
+		if (!strcmp (keyname, "alpha") && !ED_FindField(keyname))
 		{
 			ent->xv.alpha = bound(0.0f, atof (com_token), 1.0f);
 			continue;

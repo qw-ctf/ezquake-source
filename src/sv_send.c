@@ -1771,6 +1771,8 @@ void SV_SendClientMessages (void)
 	if (sv.state != ss_active)
 		return;
 
+	SV_SyncQCAlphaAll();
+
 	// update frags, names, etc
 	SV_UpdateToReliableMessages ();
 

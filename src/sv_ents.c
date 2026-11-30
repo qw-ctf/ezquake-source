@@ -1528,6 +1528,34 @@ void SV_CleanupEnts (void)
 }
 #endif
 
+// QuakeC progs that declare .alpha set entity translucency through it, as
+// FTE and the NetQuake engines read it; copy it to where the entity writers
+// look. Values outside (0, 1), NaN included, are opaque.
+void SV_SyncQCAlpha(edict_t *ent)
+{
+	float alpha;
+
+	if (!fofs_alpha) {
+		return;
+	}
+	alpha = EdictFieldFloat(ent, fofs_alpha);
+	ent->xv.alpha = (alpha > 0 && alpha < 1) ? alpha : 0;
+}
+
+void SV_SyncQCAlphaAll(void)
+{
+	int e;
+
+	if (!fofs_alpha) {
+		return;
+	}
+	for (e = 1; e < sv.num_edicts; e++) {
+		if (!EDICT_NUM(e)->e.free) {
+			SV_SyncQCAlpha(EDICT_NUM(e));
+		}
+	}
+}
+
 /* Shared player fields; live callers retain their recipient-specific omissions. */
 static void SV_RD_BuildPlayerFields(rd_entity_state_t *state, edict_t *ent, client_t *player, int pm)
 {
