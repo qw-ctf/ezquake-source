@@ -1530,7 +1530,10 @@ void SV_CleanupEnts (void)
 
 // QuakeC progs that declare .alpha set entity translucency through it, as
 // FTE and the NetQuake engines read it; copy it to where the entity writers
-// look. Values outside (0, 1), NaN included, are opaque.
+// look. As in FTE, 0, 1 and above (and NaN) are opaque, and anything else is
+// at least the faintest step the writers send (trans 1), so negative values
+// and fades ending just above zero stay nearly invisible instead of flashing
+// opaque.
 void SV_SyncQCAlpha(edict_t *ent)
 {
 	float alpha;
@@ -1539,7 +1542,12 @@ void SV_SyncQCAlpha(edict_t *ent)
 		return;
 	}
 	alpha = EdictFieldFloat(ent, fofs_alpha);
-	ent->xv.alpha = (alpha > 0 && alpha < 1) ? alpha : 0;
+	if (alpha == 0 || !(alpha < 1)) {
+		ent->xv.alpha = 0;
+	}
+	else {
+		ent->xv.alpha = max(alpha, 1.5f / 254.0f);
+	}
 }
 
 void SV_SyncQCAlphaAll(void)
