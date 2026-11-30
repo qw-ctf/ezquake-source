@@ -161,6 +161,30 @@ qbool Cmd_RemoteAllowed(const char *name)
 
 	return false;
 }
+
+// Reports a stuffed command or cvar that cl_remote_capabilities blocked once
+// per name and map: NetQuake mods such as Arcane Dimensions stuff v_cshift up
+// to ten times a second.
+static void Cmd_ReportRemoteBlocked(const char *name)
+{
+	static char reported[16][32];
+	static int num_reported, servercount = -1;
+	int i;
+
+	if (servercount != cl.servercount) {
+		servercount = cl.servercount;
+		num_reported = 0;
+	}
+	for (i = 0; i < num_reported; i++) {
+		if (!strcmp(reported[i], name)) {
+			return;
+		}
+	}
+	if (num_reported < (int)(sizeof(reported) / sizeof(reported[0]))) {
+		strlcpy(reported[num_reported++], name, sizeof(reported[0]));
+	}
+	Com_Printf("Blocked %s: not in cl_remote_capabilities\n", name);
+}
 #endif
 
 static qbool Cmd_IsListedDownloadExtension(const char *ext, qbool ignore_case)
@@ -2105,7 +2129,7 @@ static void Cmd_ExecuteStringEx (cbuf_t *context, char *text)
 		if (cmd->function) {
 #ifndef SERVERONLY
 			if (cbuf_current == &cbuf_svc && !Cmd_RemoteAllowed(cmd->name)) {
-				Com_Printf("Blocked %s: not in cl_remote_capabilities\n", cmd->name);
+				Cmd_ReportRemoteBlocked(cmd->name);
 				goto done;
 			}
 #endif
@@ -2127,7 +2151,7 @@ static void Cmd_ExecuteStringEx (cbuf_t *context, char *text)
 	if ((v = Cvar_Find(Cmd_Argv(0)))) {
 #ifndef SERVERONLY
 		if (cbuf_current == &cbuf_svc && !Cmd_RemoteAllowed(v->name)) {
-			Com_Printf("Blocked %s: not in cl_remote_capabilities\n", v->name);
+			Cmd_ReportRemoteBlocked(v->name);
 			goto done;
 		}
 #endif
