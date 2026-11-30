@@ -1486,6 +1486,20 @@ int PR1VM_FindGlobal(pr1vm_t *vm, const char *name)
 }
 
 #ifndef CLIENTONLY
+#ifdef WITH_NQPROGS
+// True when the game directory has a NetQuake progs.dat and none of the QW
+// progs names, so that QW game code from the base directories, such as the
+// spprogs.dat shipped with ezQuake, does not replace the mod's own game code.
+qbool PR1_GameDirHasOnlyNQProgs(void)
+{
+	if (!FS_FileInGameDir("progs.dat")) {
+		return false;
+	}
+	return !FS_FileInGameDir(va("%s.dat", sv_progsname.string)) && !FS_FileInGameDir(va("%s.qvm", sv_progsname.string))
+		&& !FS_FileInGameDir("qwprogs.dat") && !FS_FileInGameDir("spprogs.dat");
+}
+#endif
+
 void PR1_LoadProgs (void)
 {
 	int	i;
@@ -1507,6 +1521,12 @@ void PR1_LoadProgs (void)
 	// forced load of NQ progs.
 	if (!progs && Cvar_Value("sv_forcenqprogs") && (progs = (dprograms_t *)FS_LoadGameHunkFile (name, &filesize)))
 		pr_nqprogs = true;
+
+	if (!progs && PR1_GameDirHasOnlyNQProgs())
+	{
+		progs = (dprograms_t *)FS_LoadGameHunkFile (name, &filesize);
+		pr_nqprogs = (progs != NULL);
+	}
 #endif
 
 	if (!progs)
