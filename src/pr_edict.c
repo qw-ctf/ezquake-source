@@ -1549,6 +1549,11 @@ void PR1_LoadProgs (void)
 
 	if (!progs)
 		SV_Error ("PR1_LoadProgs: couldn't load progs.dat");
+
+	// Single-player game code gets the larger entity capacity; it is chosen
+	// by file name because loading a savegame asks for spprogs through
+	// sv_progsname.
+	sv.singleplayer_progs = pr_nqprogs || !strcasecmp(name, "spprogs.dat");
 	Con_DPrintf ("Programs occupy %iK.\n", filesize/1024);
 
 #ifdef WITH_NQPROGS
@@ -1609,7 +1614,7 @@ void PR1_LoadProgs (void)
 
 void PR1_InitProg(void)
 {
-	sv.max_edicts = (int)sv_maxedicts.value;
+	sv.max_edicts = SV_MapEdictCapacity(false);
 	sv.game_edicts = (entvars_t*) Hunk_AllocName (sv.max_edicts * pr_edict_size, "edicts");
 }
 
