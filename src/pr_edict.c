@@ -949,7 +949,18 @@ const char *ED_ParseEdict (const char *data, edict_t *ent)
 		key = ED_FindField (keyname);
 		if (!key)
 		{
-			Con_Printf ("%s is not a field\n", keyname);
+			// The client reads the worldspawn's sky and fog keys itself.
+			// NQ maps carry many editor keys their progs ignore; FitzQuake
+			// and its descendants report those only with developer set.
+			if (!strncmp(keyname, "sky", 3) || !strcmp(keyname, "fog")) {
+				continue;
+			}
+			if (pr_nqprogs) {
+				Con_DPrintf("%s is not a field\n", keyname);
+			}
+			else {
+				Con_Printf("%s is not a field\n", keyname);
+			}
 			continue;
 		}
 
@@ -1469,6 +1480,19 @@ int PR1VM_FindGlobal(pr1vm_t *vm, const char *name)
 }
 
 #ifndef CLIENTONLY
+#ifdef WITH_NQPROGS
+// True when the game directory has a NetQuake progs.dat and none of the QW
+// progs names, so that QW progs from the base directories, such as the
+// spprogs.dat shipped with ezQuake, do not replace the mod's own game code.
+static qbool PR1_GameDirHasOnlyNQProgs(void)
+{
+	if (!FS_FileInGameDir("progs.dat")) {
+		return false;
+	}
+	return !FS_FileInGameDir(va("%s.dat", sv_progsname.string)) && !FS_FileInGameDir("qwprogs.dat") && !FS_FileInGameDir("spprogs.dat");
+}
+#endif
+
 void PR1_LoadProgs (void)
 {
 	int	i;
@@ -1490,6 +1514,11 @@ void PR1_LoadProgs (void)
 	// forced load of NQ progs.
 	if (!progs && Cvar_Value("sv_forcenqprogs") && (progs = (dprograms_t *)FS_LoadGameHunkFile (name, &filesize)))
 		pr_nqprogs = true;
+
+	if (!progs && PR1_GameDirHasOnlyNQProgs()) {
+		progs = (dprograms_t *)FS_LoadGameHunkFile(name, &filesize);
+		pr_nqprogs = (progs != NULL);
+	}
 #endif
 
 	if (!progs)

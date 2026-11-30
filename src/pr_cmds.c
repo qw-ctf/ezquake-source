@@ -1361,7 +1361,14 @@ PF_dprint
 */
 void PF_dprint (void)
 {
-	Con_Printf ("%s",PF_VarString(0));
+	// NetQuake prints dprint only with developer set; NQ mods such as
+	// Arcane Dimensions log hundreds of lines per map through it.
+	if (pr_nqprogs) {
+		Con_DPrintf("%s", PF_VarString(0));
+	}
+	else {
+		Con_Printf("%s", PF_VarString(0));
+	}
 }
 
 void PF_ftos (void)
@@ -2659,6 +2666,24 @@ void PF_setpause (void)
 		SV_TogglePause (NULL, 1);
 }
 
+// EXT_CSQC, DP's addstat
+// void(float num, float type, .__variant fld) clientstat = #232;
+// Sends each player its own value of fld as stat num. Mods such as Arcane
+// Dimensions register their HUD stats whenever checkextension exists, so a
+// build without CSQC support accepts the call and sends nothing.
+static void PF_clientstat(void)
+{
+#ifdef SV_HAS_CSQC
+	int field = PR_FIELDOFS(G_INT(OFS_PARM2));
+
+	if (field < 0 || field >= pr_edict_size / 4) {
+		Con_Printf("clientstat: bad field %d\n", field);
+		return;
+	}
+	SV_QCStatFieldIdx((int)G_FLOAT(OFS_PARM1), field * 4, (int)G_FLOAT(OFS_PARM0));
+#endif
+}
+
 
 /*
 ==============
@@ -2841,6 +2866,7 @@ static struct { int num; builtin_t func; } ext_builtins[] =
 {118, PF_strzone},		// string(string s) strzone
 {119, PF_strunzone},	// void(string s) strunzone
 {231, PF_calltimeofday},// void() calltimeofday
+{232, PF_clientstat},	// void(float num, float type, .__variant fld) clientstat
 {448, PF_cvar_string},	// string(string varname) cvar_string
 {531, PF_setpause},		//void(float pause) setpause
 {532, PF_precache_vwep_model},	// float(string model) precache_vwep_model = #532;
