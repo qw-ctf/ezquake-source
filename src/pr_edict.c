@@ -1498,6 +1498,17 @@ qbool PR1_GameDirHasOnlyNQProgs(void)
 	return !FS_FileInGameDir(va("%s.dat", sv_progsname.string)) && !FS_FileInGameDir(va("%s.qvm", sv_progsname.string))
 		&& !FS_FileInGameDir("qwprogs.dat") && !FS_FileInGameDir("spprogs.dat");
 }
+
+// The cvars that NetQuake provides for mod use.
+void PR1_RegisterNQCvars(void)
+{
+	const char **var, *nqcvars[] = {"gamecfg", "scratch1", "scratch2", "scratch3", "scratch4",
+		"saved1", "saved2", "saved3", "saved4", "savedgamecfg", "temp1", NULL};
+
+	for (var = nqcvars; *var; var++) {
+		Cvar_Create(*var, "0", 0);
+	}
+}
 #endif
 
 void PR1_LoadProgs (void)

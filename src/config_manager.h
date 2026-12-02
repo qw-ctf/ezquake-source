@@ -26,6 +26,9 @@ void ConfigManager_Init (void);
 void Config_QuitSave(void);
 void ResetBinds(void);
 void Cfg_ExecuteDefaultConfig(void);
+#if defined(WITH_NQPROGS) && !defined(CLIENTONLY)
+void Cfg_ExecuteModRC(void);
+#endif
 void Cfg_GetConfigPath(char* path, size_t max_length, const char* name);
 
 extern cvar_t	cfg_save_unchanged, cfg_legacy_exec;
