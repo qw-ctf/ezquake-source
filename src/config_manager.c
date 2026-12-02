@@ -28,6 +28,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "version.h"
 #include "gl_model.h"
 #include "vfs.h"
+#ifndef CLIENTONLY
+#include "server.h"
+#endif
 
 char *Key_KeynumToString (int keynum);
 
@@ -768,6 +771,51 @@ void Cfg_ExecuteDefaultConfig(void)
 	}
 	VFS_CLOSE(file);
 }
+
+#if defined(WITH_NQPROGS) && !defined(CLIENTONLY)
+// A NetQuake mod sets up its binds, its aliases and the cvars its game code reads in the quake.rc of
+// its game directory. The configs that file loads belong to NetQuake engines and are left out, and
+// so are its commands for the command line and the demo loop.
+void Cfg_ExecuteModRC(void)
+{
+	static const char *legacy_configs[] = {"default.cfg", "config.cfg", "autoexec.cfg", NULL};
+	char *rc, *line, *next;
+	const char *args, **name;
+	qbool skip;
+
+	if (!PR1_GameDirHasOnlyNQProgs() || !FS_FileInGameDir("quake.rc")) {
+		return;
+	}
+	rc = (char *)FS_LoadGameConfig("quake.rc", NULL);
+	if (!rc) {
+		return;
+	}
+
+	PR1_RegisterNQCvars();
+	// it sets cvars of other engines
+	Cbuf_AddText("cl_warncmd 0\n");
+	for (line = rc; line && *line; line = next) {
+		next = strchr(line, '\n');
+		if (next) {
+			*next++ = 0;
+		}
+
+		args = COM_Parse(line);
+		skip = !strcasecmp(com_token, "stuffcmds") || !strcasecmp(com_token, "startdemos");
+		if (args && !strcasecmp(com_token, "exec") && COM_Parse(args)) {
+			for (name = legacy_configs; *name && !skip; name++) {
+				skip = !strcasecmp(com_token, *name);
+			}
+		}
+		if (!skip) {
+			Cbuf_AddText(line);
+			Cbuf_AddText("\n");
+		}
+	}
+	Cbuf_AddText("cl_warncmd 1\n");
+	Q_free(rc);
+}
+#endif
 
 static void ResetConfigs(qbool explicit_reset, qbool read_legacy_configs)
 {

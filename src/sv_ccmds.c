@@ -21,6 +21,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #ifndef CLIENTONLY
 #include "qwsvdef.h"
+#ifndef SERVERONLY
+#include "config_manager.h"
+#endif
 
 cvar_t	sv_cheats = {"sv_cheats", "0"};
 qbool	sv_allow_cheats = false;
@@ -1687,6 +1690,9 @@ void SV_Gamedir_f (void)
 
 	if (FS_SetGamedir(dir, false)) {
 		Info_SetValueForStarKey (svs.info, "*gamedir", dir, MAX_SERVERINFO_STRING);
+#if defined(WITH_NQPROGS) && !defined(SERVERONLY)
+		Cfg_ExecuteModRC ();
+#endif
 	}
 }
 
