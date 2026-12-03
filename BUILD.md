@@ -116,6 +116,16 @@ Install `ca-certificates` if you use HTTPS features such as Central.
 After extracting the archive, run `ldd ./ezquakesv` to check whether any
 shared libraries are missing.
 
+### Running the prebuilt FreeBSD server
+
+The `ezquakesv-freebsd-x86_64.tar.gz` release archive contains an amd64
+executable built on FreeBSD 15.1. It needs the packages for PCRE2, curl and
+minizip:
+
+```shell
+pkg install pcre2 curl minizip
+```
+
 ## CMake Presets
 
 [CMake presets][cmake-presets] can be seen as aliases that associates a number of build
