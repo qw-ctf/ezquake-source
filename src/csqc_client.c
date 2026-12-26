@@ -8071,8 +8071,8 @@ CSQC_Input_Frame: called before each usercmd is sent (CL_SendCmd). The engine fi
 the module-declared input_* globals (input_sequence/timelength/angles/movevalues/
 buttons/impulse) from cmd, runs CSQC_Input_Frame, then writes them back into cmd.
 
-- usercmd.angles is float degrees (MSG_WriteDeltaUsercmd quantizes), so angles are
-  copied directly;
+- usercmd.angles is float degrees; the angles written back are rounded to the 16
+  bits that are sent;
 - input_timelength is msec/1000, and is written back only if the module changed it;
 - the lightlevel/weapon/servertime/clienttime/cursor/VR input globals are not
   supported.
@@ -8083,6 +8083,7 @@ void CSQC_Client_InputFrame(usercmd_t *cmd)
 	pr1vm_t *vm = &s_csqc.vm;
 	float timelength = cmd->msec / 1000.0f;
 	qbool ok;
+	int i;
 
 	if (!s_csqc.loaded || !s_csqc.inited || s_csqc.errored || s_csqc.func_input <= 0) {
 		return;
@@ -8129,9 +8130,9 @@ void CSQC_Client_InputFrame(usercmd_t *cmd)
 		cmd->msec = (byte)boundf(0, vm->globals[s_csqc.in_timelength] * 1000.0f, 255);
 	}
 	if (s_csqc.in_angles >= 0) {
-		cmd->angles[0] = vm->globals[s_csqc.in_angles + 0];
-		cmd->angles[1] = vm->globals[s_csqc.in_angles + 1];
-		cmd->angles[2] = vm->globals[s_csqc.in_angles + 2];
+		for (i = 0; i < 3; i++) {
+			cmd->angles[i] = (Q_rint(vm->globals[s_csqc.in_angles + i] * 65536.0 / 360.0) & 65535) * (360.0 / 65536.0);
+		}
 	}
 	if (s_csqc.in_movevalues >= 0) {
 		cmd->forwardmove = (short)boundf(-32768, vm->globals[s_csqc.in_movevalues + 0], 32767);
