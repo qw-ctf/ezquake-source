@@ -8614,7 +8614,8 @@ void CSQC_Client_RunPlayerPhysics(int entnum)
 	vec3_t saved_mins, saved_maxs;
 	playermove_t *saved_pmove;
 	movevars_t saved_movevars;
-	int msecs, mt, i, skipnum;
+	float msecs;
+	int mt, i, skipnum;
 
 	if (!s_csqc.loaded || !s_csqc.inited || s_csqc.errored) {
 		return;
@@ -8637,10 +8638,8 @@ void CSQC_Client_RunPlayerPhysics(int entnum)
 		// msecs = input_timelength*1000; a zero/negative duration means no
 		// physics step.
 		if (s_csqc.in_timelength >= 0) {
-			// Clamp so the float->int cast is well-defined (huge/NaN is UB) and
-			// the substep loop cannot spin for an unbounded time; a real frame is
-			// << 1 s.
-			msecs = (int)boundf(0, vm->globals[s_csqc.in_timelength] * 1000.0f, CSQC_PHYSICS_MAX_MSECS);
+			// NaN is 0; the cap bounds the number of steps.
+			msecs = boundf(0, vm->globals[s_csqc.in_timelength] * 1000.0f, CSQC_PHYSICS_MAX_MSECS);
 		}
 		else {
 			msecs = 1;
@@ -8740,9 +8739,9 @@ void CSQC_Client_RunPlayerPhysics(int entnum)
 	CSQC_Client_AddSolidBrushes(vm, entnum);
 
 	while (msecs > 0) {
-		int step = (msecs > 50) ? 50 : msecs;
-		pmove.cmd.msec = step;
-		PM_PlayerMove();
+		float step = (msecs > 50) ? 50 : msecs;
+		pmove.cmd.msec = (byte)step;
+		PM_PlayerMoveMsec(step);
 		msecs -= step;
 	}
 
