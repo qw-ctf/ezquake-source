@@ -8073,7 +8073,7 @@ buttons/impulse) from cmd, runs CSQC_Input_Frame, then writes them back into cmd
 
 - usercmd.angles is float degrees (MSG_WriteDeltaUsercmd quantizes), so angles are
   copied directly;
-- input_timelength is scaled by gamespeed (1, or 0 on server pause);
+- input_timelength is msec/1000, and is written back only if the module changed it;
 - the lightlevel/weapon/servertime/clienttime/cursor/VR input globals are not
   supported.
 =================
@@ -8081,6 +8081,7 @@ buttons/impulse) from cmd, runs CSQC_Input_Frame, then writes them back into cmd
 void CSQC_Client_InputFrame(usercmd_t *cmd)
 {
 	pr1vm_t *vm = &s_csqc.vm;
+	float timelength = cmd->msec / 1000.0f;
 	qbool ok;
 
 	if (!s_csqc.loaded || !s_csqc.inited || s_csqc.errored || s_csqc.func_input <= 0) {
@@ -8096,9 +8097,8 @@ void CSQC_Client_InputFrame(usercmd_t *cmd)
 		vm->globals[s_csqc.in_sequence] = CSQC_Client_ClientCmdFrame();
 	}
 
-	// input_timelength = msec/1000 * gamespeed (1, or 0 on server pause).
 	if (s_csqc.in_timelength >= 0) {
-		vm->globals[s_csqc.in_timelength] = cmd->msec / 1000.0f * ((cl.paused & PAUSED_SERVER) ? 0.0f : 1.0f);
+		vm->globals[s_csqc.in_timelength] = timelength;
 	}
 	if (s_csqc.in_angles >= 0) {
 		vm->globals[s_csqc.in_angles + 0] = cmd->angles[0];
@@ -8124,9 +8124,9 @@ void CSQC_Client_InputFrame(usercmd_t *cmd)
 		return;  // errored - frames disabled, cmd untouched
 	}
 
-	// input_* globals -> cmd (every declared field is written back).
-	if (s_csqc.in_timelength >= 0) {
-		cmd->msec = (byte)boundf(1, vm->globals[s_csqc.in_timelength] * 1000.0f, 255);
+	// input_* globals -> cmd; msec only if the module changed input_timelength.
+	if (s_csqc.in_timelength >= 0 && vm->globals[s_csqc.in_timelength] != timelength) {
+		cmd->msec = (byte)boundf(0, vm->globals[s_csqc.in_timelength] * 1000.0f, 255);
 	}
 	if (s_csqc.in_angles >= 0) {
 		cmd->angles[0] = vm->globals[s_csqc.in_angles + 0];
@@ -8182,9 +8182,8 @@ static void CSQC_Client_FillInputFromCmd(unsigned int seq, usercmd_t *cmd, float
 	if (s_csqc.in_sequence >= 0) {
 		vm->globals[s_csqc.in_sequence] = seq;
 	}
-	// x gamespeed as in CSQC_Client_InputFrame.
 	if (s_csqc.in_timelength >= 0) {
-		vm->globals[s_csqc.in_timelength] = timelength * ((cl.paused & PAUSED_SERVER) ? 0.0f : 1.0f);
+		vm->globals[s_csqc.in_timelength] = timelength;
 	}
 	if (s_csqc.in_angles >= 0) {
 		vm->globals[s_csqc.in_angles + 0] = cmd->angles[0];
